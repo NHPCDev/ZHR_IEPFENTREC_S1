@@ -9,7 +9,7 @@
         growing="true"
         growingThreshold="20"
         width="100%"
-        mode="MultiSelect"
+        mode="{= ${viewModel>/requestDetails/Status} === 'New' ? 'MultiSelect' : 'None'}"
         autoPopinMode="true"
         alternateRowColors="true"
         sticky="ColumnHeaders,HeaderToolbar,InfoToolbar"
@@ -25,10 +25,6 @@
             </OverflowToolbar>
         </headerToolbar>
         <columns>
-            <Column>
-                <Text text="{i18n>sno}" />
-            </Column>
-
             <Column>
                 <Text text="{i18n>dividendType}" />
             </Column>
@@ -47,10 +43,9 @@
                 press="onListItemPress"
             >
                 <cells>
-                    <Text text="{viewModel>Sno}" />
-                    <Text text="{viewModel>DividendType}" />
-                    <Text text="{viewModel>FinancialYear}" />
-                    <Text text="{viewModel>Amount}" />
+                    <Text text="{viewModel>Dividendtypetxt}" />
+                    <Text text="{viewModel>Finyr}" />
+                    <Text text="{path:'viewModel>Invamounttransfered',formatter:'.formatter.formatAmountToINR'}" />
                 </cells>
             </ColumnListItem>
         </items>

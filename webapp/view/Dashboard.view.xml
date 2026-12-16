@@ -25,14 +25,53 @@
                             <fb:FilterGroupItem
                                 id="_IDGenFilterGroupItem1"
                                 name="TransactionID"
-                                label="{i18n>transactionId}"
+                                label="{i18n>requestno}"
                                 groupName="Group1"
                                 visibleInFilterBar="true"
                             >
                                 <fb:control>
                                     <Input
                                         id="transID"
-                                        value="{viewModel>/filterData/TRANS_ID}"
+                                        value="{viewModel>/filterData/ReqNo}"
+                                    />
+                                </fb:control>
+                            </fb:FilterGroupItem>
+                        </fb:filterGroupItems>
+                        <fb:filterGroupItems>
+                            <fb:FilterGroupItem
+                                id="_IDGenFilterGroupItem4"
+                                name="Type"
+                                label="{i18n>type}"
+                                groupName="Group1"
+                                visibleInFilterBar="true"
+                            >
+                                <fb:control>
+                                    <ComboBox
+                                        id="type"
+                                        selectedKey="{viewModel>/filterData/Uploadtype}"
+                                        items="{/ZHCM_CDS_IEPF_IEPFTYPE}"
+                                        change="onComboboxChange"
+                                    >
+                                        <core:Item 
+                                            key="{IEPFType}"
+                                            text="{IEPFValue}"
+                                        />
+                                    </ComboBox>
+                                </fb:control>
+                            </fb:FilterGroupItem>
+                        </fb:filterGroupItems>
+                        <fb:filterGroupItems>
+                            <fb:FilterGroupItem
+                                id="_IDGenFilterGroupItem5"
+                                name="SRN of Web-IEPF 5"
+                                label="{i18n>srnOfWebIEPF5}"
+                                groupName="Group1"
+                                visibleInFilterBar="true"
+                            >
+                                <fb:control>
+                                    <Input
+                                        id="srn"
+                                        value="{viewModel>/filterData/Srnwebiepf5}"
                                     />
                                 </fb:control>
                             </fb:FilterGroupItem>
@@ -48,9 +87,10 @@
                                 <fb:control>
                                     <DatePicker
                                         id="idCreatedOn"
-                                        value="{viewModel>/filterData/UPLOADED_DATE}"
+                                        value="{viewModel>/filterData/Uploadeddate}"
                                         displayFormat="dd.MM.yyyy"
                                         valueFormat="yyyyMMdd"
+                                        change="onDateChange"
                                     />
                                 </fb:control>
                             </fb:FilterGroupItem>
@@ -66,13 +106,13 @@
                                 <fb:control>
                                     <ComboBox
                                         id="idStatus"
-                                        selectedKey="{viewModel>/filterData/STATUS}"
-                                        change="onComboBoxChange"
-                                        items="{path: '/F4_StatusSet'}"
+                                        selectedKey="{viewModel>/filterData/Status}"
+                                        change="onComboboxChange"
+                                        items="{path: '/ZHCM_CDS_IEPF_STATUS2_F4H'}"
                                     >
                                         <core:ListItem
-                                            key="{STATUS}"
-                                            text="{STATUS_TEXT}"
+                                            key="{StatusValue}"
+                                            text="{StatusText}"
                                         />
                                     </ComboBox>
                                 </fb:control>
@@ -86,7 +126,8 @@
             <VBox id="_IDGenVBox1" class="sapUiSmallMargin">
                 <Table
                     id="idDashboardTable"
-                    items="{/ZHCM_CDS_IEPF_HEADER}"
+                    items="{path:'/ZHCM_ROOT_CDS_IEPF_HEAD2', sorter:{path:'Requestnum',descending:true}, filters:[{
+                    path:'Accessmode', operator:'EQ', value1:'E'}]}"
                     growing="true"
                     growingThreshold="20"
                     width="100%"
@@ -100,7 +141,7 @@
                         <OverflowToolbar>
                             <Title
                                 id="dashBoardTitle"
-                                text="{= ${i18n>dashboardTableTitle} + ' (' + (${/HeaderSet} ? ${/HeaderSet}.length : 0) + ')' }"
+                                text="{= ${i18n>dashboardTableTitle} }"
                             />
                             <ToolbarSpacer />
                             <Button
@@ -109,31 +150,49 @@
                                 type="Emphasized"
                                 icon="sap-icon://add"
                             />
-                            <Button
-                                text="{i18n>downloadReportBtnText}"
-                                press="onDownload"
-                                type="Reject"
-                                icon="sap-icon://excel-attachment"
-                            />
+                            <MenuButton 
+                                text="{i18n>actions}"
+                                type="Emphasized"
+                                icon="sap-icon://action"
+                            >
+                                <menu>
+                                    <Menu >
+                                        <MenuItem 
+                                            text="{i18n>downloadReportBtnText}"
+                                            press="onDownload"
+                                            icon="sap-icon://excel-attachment"
+                                        ></MenuItem>
+                                        <MenuItem 
+                                            text="{i18n>downloadConsolidatedExcel}"
+                                            press="onDownloadConsolidatedExcel"
+                                            icon="sap-icon://excel-attachment"
+                                        ></MenuItem>
+                                        <MenuItem 
+                                            text="{i18n>downloadPdfBtn}"
+                                            press="onDownloadPDF"
+                                            icon="sap-icon://pdf-attachment"
+                                        ></MenuItem>
+                                    </Menu>
+                                </menu>
+                            </MenuButton>
                         </OverflowToolbar>
                     </headerToolbar>
                     <columns>
                         <Column>
-                            <Text text="{i18n>transactionId}" />
+                            <Text text="{i18n>requestno}" />
                         </Column>
-
                         <Column>
                             <Text text="{i18n>type}" />
                         </Column>
-
+                        <Column>
+                            <Text text="{i18n>srnOfWebIEPF5}" />
+                        </Column>
                         <Column>
                             <Text text="{i18n>createdBy}" />
                         </Column>
-
                         <Column>
                             <Text text="{i18n>createdOn}" />
                         </Column>
-
                         <Column>
                             <Text text="{i18n>status}" />
                         </Column>
@@ -144,8 +203,9 @@
                             press="onListItemPress"
                         >
                             <cells>
-                                <ObjectIdentifier title="{TransId}" />
+                                <ObjectIdentifier title="{Requestnum}" />
                                 <Text text="{uploadtypetext}" />
+                                <Text text="{Srnwebiepf5}"/>
                                 <ObjectIdentifier
                                     title="{Empname}"
                                     text="{Empid}"
@@ -165,7 +225,7 @@
                                 <ObjectStatus
                                     text="{Statustext}"
                                     class="sapMObjectStatusMedium statusBoldText"
-                                    state="{path:'Statustext',formatter:'.formatter.formatStatusState'}"
+                                    state="{path:'Status',formatter:'.formatter.formatStatusState'}"
                                 />
                             </cells>
                         </ColumnListItem>

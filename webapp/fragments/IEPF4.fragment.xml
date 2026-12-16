@@ -9,7 +9,7 @@
         growing="true"
         growingThreshold="20"
         width="100%"
-        mode="MultiSelect"
+        mode="{= ${viewModel>/requestDetails/Status} === 'New' ? 'MultiSelect' : 'None'}"
         autoPopinMode="true"
         alternateRowColors="true"
         sticky="ColumnHeaders,HeaderToolbar,InfoToolbar"
@@ -26,10 +26,10 @@
         </headerToolbar>
         <columns>
             <Column>
-                <Text text="{i18n>sno}" />
+                <Text text="{i18n>financialYear}" />
             </Column>
             <Column>
-                <Text text="{i18n>financialYear}" />
+                <Text text="{i18n>numberOfShares}" />
             </Column>
             <Column>
                 <Text text="{i18n>amount}" />
@@ -41,9 +41,9 @@
                 press="onListItemPress"
             >
                 <cells>
-                    <Text text="{viewModel>Sno}" />
-                    <Text text="{viewModel>FinancialYear}" />
-                    <Text text="{viewModel>Amount}" />
+                    <Text text="{viewModel>Finyr}" />
+                    <Text text="{path:'viewModel>Invnoofshares',formatter:'.formatter.formatRemovingZeros'}"></Text>
+                    <Text text="{path:'viewModel>Invnominalvalueofshare', formatter:'.formatter.formatAmountToINR'}" />
                 </cells>
             </ColumnListItem>
         </items>

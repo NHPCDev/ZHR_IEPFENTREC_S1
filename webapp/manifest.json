@@ -49,7 +49,7 @@
           },
           "indicatorDataSource": {
             "dataSource": "mainService",
-            "path": "HeaderSet/$count?$filter=STATUS eq '01'",
+            "path": "ZHCM_ROOT_CDS_IEPF_HEAD2/$count",
             "refresh": 0
           }
         }
@@ -128,7 +128,7 @@
         },
         {
           "name": "RouteDetail",
-          "pattern": "/Detail/{DPID}/{ClientID}",
+          "pattern": "/Detail/:RequestNumber:",
           "target":[
             "TargetDetail"
           ]

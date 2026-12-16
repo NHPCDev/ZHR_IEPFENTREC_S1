@@ -14,43 +14,100 @@
         contentWidth="25rem"
     >
         <content>
-            <VBox >
+            <VBox>
                 <f:SimpleForm layout="ColumnLayout">
                     <f:content>
-                        <Label 
+                        <Label
+                            text="{i18n>chooseType}"
+                            required="true"
+                        />
+                        <ComboBox
+                            width="100%"
+                            selectedItem="{viewModel>/selectedType}"
+                            selectedKey="{viewModel>/selectedType}"
+                            change="onComboboxChange"
+                            items="{path: '/ZHCM_CDS_IEPF_IEPFTYPE'}"
+                            valueState="{viewModel>/valueState/selectedType}"
+                            valueStateText="{viewModel>/valueStateText/selectedType}"
+                        >
+                            <core:ListItem
+                                key="{IEPFType}"
+                                text="{IEPFValue}"
+                            />
+                        </ComboBox>
+                        <!-- <Label
+                            text="{i18n>iepfType}"
+                            required="true"
+                        />
+                        <ComboBox
+                            id="idIepfTypeComboBox"
+                            width="100%"
+                            selectedItem="{viewModel>/iepfType}"
+                            selectedKey="{viewModel>/iepfType}"
+                            change="onComboboxChange"
+                            items="{path: '/ZHCM_CDS_IEPF_FORMTYPE_F4H'}"
+                            valueState="{viewModel>/valueState/iepfType}"
+                            valueStateText="{viewModel>/valueStateText/iepfType}"
+                            visible="{= ${viewModel>/selectedType} === 'D' || ${viewModel>/selectedType} === 'S'}"
+                        >
+                            <core:ListItem
+                                key="{IepfForm}"
+                                text="{IepfForm}"
+                            />
+                        </ComboBox> -->
+                        <Label
+                            text="{i18n>keyType}"
+                            required="true"
+                        />
+                        <ComboBox
+                            change="onComboboxChange"
+                            selectedItem="{viewModel>/keyType}"
+                            selectedKey="{viewModel>/keyType}"
+                            items="{path: '/ZHCM_CDS_IEPF_DPCLNTFOLIO_F4H'}"
+                            valueState="{viewModel>/valueState/keyType}"
+                            valueStateText="{viewModel>/valueStateText/keyType}"
+                        >
+                            <core:ListItem
+                                key="{IDType}"
+                                text="{IDDescription}"
+                            />
+                        </ComboBox>
+                        <Label
                             text="{i18n>dpId}"
                             required="true"
-                        ></Label>
-                        <ComboBox 
-                            change="onComboboxChange"
-                            selectedItem="{viewModel>/DPID}"
-                            selectedKey="{viewModel>/DPID}"
-                            items="{path: '/ZHCM_IEPF_CDS_FINYEAR_F4H'}"
-                            valueState="{viewModel>/valueState/finYear}"
-                            valueStateText="{viewModel>/valueStateText/finYear}"
-                        >
-                            <core:ListItem
-                                key="{finyear}"
-                                text="{finyear}"
-                            />
-                        </ComboBox>
-                        <Label 
+                        />
+                        <Input
+                            value="{viewModel>/DPID}"
+                            valueState="{viewModel>/valueState/DPID}"
+                            valueStateText="{viewModel>/valueStateText/DPID}"
+                            visible="{= ${viewModel>/keyType} === 'C'}"
+                            change="onMandatoryChange"
+                            maxLength="10"
+                        />
+                        <Label
                             text="{i18n>clientID}"
                             required="true"
-                        ></Label>
-                        <ComboBox 
-                            change="onComboboxChange"
-                            selectedItem="{viewModel>/ClientID}"
-                            selectedKey="{viewModel>/ClientID}"
-                            items="{path: '/ZHCM_IEPF_CDS_FINYEAR_F4H'}"
+                        />
+                        <Input
+                            value="{viewModel>/ClientID}"
                             valueState="{viewModel>/valueState/ClientID}"
                             valueStateText="{viewModel>/valueStateText/ClientID}"
-                        >
-                            <core:ListItem
-                                key="{finyear}"
-                                text="{finyear}"
-                            />
-                        </ComboBox>
+                            visible="{= ${viewModel>/keyType} === 'C'}"
+                            change="onMandatoryChange"
+                            maxLength="20"
+                        />
+                        <Label
+                            text="{i18n>folioNumber}"
+                            required="true"
+                        />
+                        <Input
+                            value="{viewModel>/FolioNumber}"
+                            valueState="{viewModel>/valueState/FolioNumber}"
+                            valueStateText="{viewModel>/valueStateText/FolioNumber}"
+                            visible="{= ${viewModel>/keyType} === 'F'}"
+                            change="onMandatoryChange"
+                            maxLength="20"
+                        />
                     </f:content>
                 </f:SimpleForm>
             </VBox>

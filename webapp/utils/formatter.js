@@ -12,18 +12,13 @@ sap.ui.define(["sap/ui/core/IconPool",
         },
         formatStatusState: function (status) {
             if (status) {
-                status = status.toLowerCase().replace(/\b\w/g, function (c) {
-                    return c.toUpperCase();
-                });
-            }
-            if (status) {
-                if (status === "02" || status === "Submitted" || status === "Approved" || status === "Confirmed" || status === "Confirm" || status === "Success") {
+                if (status === "03") {
                     return "Success";
                 } else if (status === "New") {
                     return "Information";
-                } else if (status === "01" || status === "Pending") {
+                } else if (status === "05" || status === "06") {
                     return "Warning";
-                } else if (status === "Returned" || status === "Fail") {
+                } else if (status === "04") {
                     return "Error"
                 } else {
                     return "Warning"
@@ -43,9 +38,12 @@ sap.ui.define(["sap/ui/core/IconPool",
             }
             return "";
         },
-        formatEmployee: function(sEmployee){
+        formatRemovingZeros: function (sValue) {
+            return sValue ? sValue.replace(/^0+/, "") || "0" : "";
+        },
+        formatEmployee: function (sEmployee) {
             let sTrim = sEmployee?.trim();
-            if(!sTrim || sTrim === "00000000"){
+            if (!sTrim || sTrim === "00000000") {
                 return ""
             }
             return sEmployee
@@ -119,22 +117,22 @@ sap.ui.define(["sap/ui/core/IconPool",
                 iMinutes = 0,
                 iSeconds = 0;
 
-            if (typeof oTime === "string") {
+            if (oTime.ms !== undefined) {
 
-                if (/^\d{6}$/.test(oTime)) {
-                    iHours = parseInt(oTime.substring(0, 2), 10);
-                    iMinutes = parseInt(oTime.substring(2, 4), 10);
-                    iSeconds = parseInt(oTime.substring(4, 6), 10);
-                }
+                var totalSeconds = Math.floor(oTime.ms / 1000);
 
-                else {
-                    var match = oTime.match(/PT(\d+)H(\d+)M(\d+)S/);
+                iHours = Math.floor(totalSeconds / 3600);
+                iMinutes = Math.floor((totalSeconds % 3600) / 60);
+                iSeconds = totalSeconds % 60;
 
-                    if (match) {
-                        iHours = parseInt(match[1], 10);
-                        iMinutes = parseInt(match[2], 10);
-                        iSeconds = parseInt(match[3], 10);
-                    }
+            } else if (typeof oTime === "string") {
+
+                var match = oTime.match(/PT(\d+)H(\d+)M(\d+)S/);
+
+                if (match) {
+                    iHours = parseInt(match[1], 10);
+                    iMinutes = parseInt(match[2], 10);
+                    iSeconds = parseInt(match[3], 10);
                 }
             }
 

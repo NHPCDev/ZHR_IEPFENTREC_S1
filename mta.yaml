@@ -84,8 +84,6 @@ resources:
         credential-types:
         - binding-secret
         - x509
-      tenant-mode: dedicated
-      xsappname: comnhpczhriepfentrecs1-${org}-${space}
     path: ./xs-security.json
     service: xsuaa
     service-name: comnhpczhriepfentrecs1-xsuaa-service

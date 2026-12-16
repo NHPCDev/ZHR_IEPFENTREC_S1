@@ -8,43 +8,86 @@
         editable="true"
         layout="ColumnLayout"
     >
-        <Label text="{i18n>dpId}" />
-        <ComboBox
-            selectedKey="{viewModel>/DPID}"
-            items="{/F4_UploadTypeSet}"
-            editable="false"
-        >
-            <core:Item
-                key="{UPLOAD_TYPE}"
-                text="{UPLOAD_TYPE_TEXT}"
-            />
-        </ComboBox>
-        <Label text="{i18n>clientID}" />
-        <ComboBox
-            selectedKey="{viewModel>/ClientID}"
-            items="{/F4_UploadTypeSet}"
-            editable="false"
-        >
-            <core:Item
-                key="{UPLOAD_TYPE}"
-                text="{UPLOAD_TYPE_TEXT}"
-            />
-        </ComboBox>
         <Label
-            text="{i18n>nameOfTheClaimant}"
-            required="false"
+            text="{i18n>chooseType}"
+        />
+        <ComboBox
+            width="100%"
+            selectedItem="{viewModel>/selectedType}"
+            selectedKey="{viewModel>/selectedType}"
+            change="onTypeChange"
+            items="{path: '/ZHCM_CDS_IEPF_IEPFTYPE'}"
+            valueState="{viewModel>/valueState/selectedType}"
+            valueStateText="{viewModel>/valueStateText/selectedType}"
+            editable="false"
+        >
+            <core:ListItem
+                key="{IEPFType}"
+                text="{IEPFValue}"
+            />
+        </ComboBox>
+        <!-- <Label
+            text="{i18n>iepfType}"
+        />
+        <ComboBox
+            width="100%"
+            selectedItem="{viewModel>/iepfType}"
+            selectedKey="{viewModel>/iepfType}"
+            change="onComboboxChange"
+            items="{path: '/ZHCM_CDS_IEPF_FORMTYPE_F4H'}"
+            valueState="{viewModel>/valueState/iepfType}"
+            valueStateText="{viewModel>/valueStateText/iepfType}"
+            visible="{= ${viewModel>/selectedType} === 'D' || ${viewModel>/selectedType} === 'S'}"
+            editable="false"
+        >
+            <core:ListItem
+                key="{IepfForm}"
+                text="{IepfForm}"
+            />
+        </ComboBox> -->
+        <Label text="{i18n>keyType}" />
+        <ComboBox
+            change="onComboboxChange"
+            selectedItem="{viewModel>/keyType}"
+            selectedKey="{viewModel>/keyType}"
+            items="{path: '/ZHCM_CDS_IEPF_DPCLNTFOLIO_F4H'}"
+            editable="false"
+        >
+            <core:ListItem
+                key="{IDType}"
+                text="{IDDescription}"
+            />
+        </ComboBox>
+        <Label text="{i18n>dpId}" />
+        <Input
+            value="{viewModel>/DPID}"
+            editable="false"
+            visible="{= ${viewModel>/keyType} === 'C'}"
+        />
+        <Label text="{i18n>clientID}" />
+        <Input
+            value="{viewModel>/ClientID}"
+            editable="false"
+            visible="{= ${viewModel>/keyType} === 'C'}"
+        />
+        <Label
+            text="{i18n>folioNumber}"
         />
         <Input
-            value="{viewModel>/nameOfClaimant}"
+            value="{viewModel>/FolioNumber}"
             editable="false"
+            visible="{= ${viewModel>/keyType} === 'F'}"
         />
         <Label
-            text="{i18n>authorisationName}"
+            text="{i18n>nameOfTheClaimant}"
             required="true"
         />
         <Input
-            value="{viewModel>/AuthorizationName}"
-            editable="true"
+            value="{viewModel>/nameOfClaimant}"
+            editable="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
+            valueState="{viewModel>/valueState/nameOfClaimant}"
+            valueStateText="{viewModel>/valueStateText/nameOfClaimant}"
+            change="onMandatoryChange"
         />
         <Label
             text="{i18n>srnOfWebIEPF5}"
@@ -52,7 +95,10 @@
         />
         <Input
             value="{viewModel>/SrnOfWebIEPF5}"
-            editable="true"
+            valueState="{viewModel>/valueState/SrnOfWebIEPF5}"
+            valueStateText="{viewModel>/valueStateText/SrnOfWebIEPF5}"
+            editable="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
+            change="onMandatoryChange"
         />
         <Label
             text="{i18n>srnForEVerification}"
@@ -60,15 +106,23 @@
         />
         <Input
             value="{viewModel>/SRNForEVerification}"
-            editable="true"
+            valueState="{viewModel>/valueState/SRNForEVerification}"
+            valueStateText="{viewModel>/valueStateText/SRNForEVerification}"
+            editable="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
+            change="onMandatoryChange"
         />
         <Label
             text="{i18n>dateOfFilingOfIEPF5}"
             required="true"
         />
-        <Input
+        <DatePicker
             value="{viewModel>/DateOfFilingOfIEPF5}"
-            editable="true"
+            displayFormat="dd.MM.yyyy"
+            valueFormat="yyyyMMdd"
+            editable="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
+            valueState="{viewModel>/valueState/DateOfFilingOfIEPF5}"
+            valueStateText="{viewModel>/valueStateText/DateOfFilingOfIEPF5}"
+            change="onDateChange"
         />
         <Label
             text="{i18n>status}"
@@ -76,12 +130,15 @@
         />
         <ComboBox
             selectedKey="{viewModel>/Status}"
-            items="{/F4_UploadTypeSet}"
-            editable="true"
+            change="onComboboxChange"
+            items="{path: '/ZHCM_CDS_IEPF_STATUS2_F4H'}"
+            valueState="{viewModel>/valueState/Status}"
+            valueStateText="{viewModel>/valueStateText/Status}"
+            editable="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
         >
-            <core:Item
-                key="{UPLOAD_TYPE}"
-                text="{UPLOAD_TYPE_TEXT}"
+            <core:ListItem
+                key="{StatusValue}"
+                text="{StatusText}"
             />
         </ComboBox>
     </f:SimpleForm>

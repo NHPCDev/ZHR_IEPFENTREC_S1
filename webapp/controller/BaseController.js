@@ -189,111 +189,24 @@ sap.ui.define([
                     ""
                 );
             }, onDateChange: function (oEvent) {
-                let oViewModel = this.getModel("viewModel");
-                let oSource = oEvent.getSource();
-                let sValue = oEvent.getParameter("value");
                 let oResourceBundle = this.getResourceBundle();
+                var oDatePicker = oEvent.getSource();
 
-                oSource.setValueState("None");
-                oSource.setValueStateText("");
+                if (oEvent.getParameter("valid")) {
 
-                if (!sValue) {
-                    oViewModel.setProperty("/filterData/PaymentDateFrom", "");
-                    oViewModel.setProperty("/filterData/PaymentDateTo", "");
-                    return;
-                }
+                    oDatePicker.setValueState(ValueState.None);
+                    oDatePicker.setValueStateText("");
 
-                // Expected format:
-                // dd.MM.yyyy - dd.MM.yyyy
-                let oRangePattern =
-                    /^(\d{2}\.\d{2}\.\d{4}) - (\d{2}\.\d{2}\.\d{4})$/;
+                } else {
 
-                let aMatch = sValue.match(oRangePattern);
-
-                if (!aMatch) {
-                    oSource.setValue("");
-                    oSource.setValueState("Error");
-                    oSource.setValueStateText(oResourceBundle.getText("invalidDateFormat"));
-                    MessageBox.error(oResourceBundle.getText("invalidDateFormat"));
-                    oViewModel.setProperty("/filterData/PaymentDateFrom", "");
-                    oViewModel.setProperty("/filterData/PaymentDateTo", "");
-                    return;
-                }
-
-                let sFromDate = aMatch[1];
-                let sToDate = aMatch[2];
-
-                function isValidDate(sDate) {
-                    let aParts = sDate.split(".");
-                    let iDay = Number(aParts[0]);
-                    let iMonth = Number(aParts[1]);
-                    let iYear = Number(aParts[2]);
-                    let oDate = new Date(
-                        iYear,
-                        iMonth - 1,
-                        iDay
-                    );
-                    return (
-                        oDate.getFullYear() === iYear &&
-                        oDate.getMonth() === iMonth - 1 &&
-                        oDate.getDate() === iDay
+                    oDatePicker.setValue("");
+                    messenger.error(oResourceBundle.getText("dateFormatError"));
+                    oDatePicker.setValueState(ValueState.Error);
+                    oDatePicker.setValueStateText(
+                        this.getResourceBundle().getText("dateFormatError")
                     );
                 }
-                // Validate actual calendar dates
-                if (!isValidDate(sFromDate) || !isValidDate(sToDate)) {
-                    oSource.setValue("");
-                    oSource.setValueState("Error");
-                    oSource.setValueStateText(oResourceBundle.getText("invalidDateFormat"));
-                    MessageBox.error(oResourceBundle.getText("invalidDateFormat"));
-                    oViewModel.setProperty("/filterData/PaymentDateFrom", "");
-                    oViewModel.setProperty("/filterData/PaymentDateTo", "");
-                    return;
-                }
 
-                // Make sure From <= To
-                let aFrom = sFromDate.split(".");
-                let aTo = sToDate.split(".");
-
-                let oFromDate = new Date(
-                    Number(aFrom[2]),
-                    Number(aFrom[1]) - 1,
-                    Number(aFrom[0])
-                );
-
-                let oToDate = new Date(
-                    Number(aTo[2]),
-                    Number(aTo[1]) - 1,
-                    Number(aTo[0])
-                );
-
-                if (oFromDate > oToDate) {
-                    oSource.setValue("");
-                    oSource.setValueState("Error");
-                    oSource.setValueStateText(oResourceBundle.getText("fromDateGreaterError"));
-                    MessageBox.error(oResourceBundle.getText("fromDateGreaterError"));
-                    oViewModel.setProperty("/filterData/PaymentDateFrom", "");
-                    oViewModel.setProperty("/filterData/PaymentDateTo", "");
-                    return;
-                }
-
-                // Valid range
-                function formatDate(sDate, sTime) {
-                    let aParts = sDate.split(".");
-                    return aParts[2] + "-" +
-                        aParts[1] + "-" +
-                        aParts[0] + " " +
-                        sTime;
-                }
-
-                oViewModel.setProperty(
-                    "/filterData/PaymentDateFrom",
-                    formatDate(sFromDate, "00:00:00")
-                );
-
-                oViewModel.setProperty(
-                    "/filterData/PaymentDateTo",
-                    formatDate(sToDate, "23:59:59")
-                );
             },
             onFinancialYearValueHelp: function () {
 
@@ -667,5 +580,414 @@ sap.ui.define([
                 }
             },
 
+            openPreview: function (oEvent) {
+                const oSource = oEvent.getSource();
+                const oBindingContext = oSource.getBindingContext("viewModel");
+
+                if (oBindingContext && this.oUploadPlugin) {
+                    this.oUploadPlugin.openFilePreview(oBindingContext);
+                }
+            },
+
+            readAttachmentsData: function () {
+                var oViewModel = this.getView().getModel("viewModel"),
+                    oModel = this.getModel(),
+                    sReqNum = oViewModel.getProperty("/Requestnum"),
+                    sPernr = oViewModel.getProperty("/formDetails/Pernr");
+                var aFilters = [];
+                aFilters.push(new Filter("Requestnum", FilterOperator.EQ, sReqNum));
+                BusyIndicator.show();
+                oModel.read(`/ZHCM_CDS_IEPF_ATCHMT`, {
+                    filters: aFilters,
+                    success: function (oResp) {
+                        if (oResp.results && oResp.results.length > 0) {
+                            for (var i = 0; i < oResp.results.length; i++) {
+                                var sFileName = oResp.results[i].Filename;
+                                var sDocId = oResp.results[i].DocId;
+                                var sReqNum = oResp.results[i].Requestnum;
+
+                                oResp.results[i].previewable = true;
+                                oResp.results[i].trustedSource = true;
+                                oResp.results[i].Url = this.getDownloadUrl(sReqNum, sFileName, sDocId);
+                                var oItem = oResp.results[i];
+                                oItem.CreatedOn = oItem.Createdon;
+                                oItem.CreatedBy = oItem.ENAME;
+                            }
+                        }
+                        BusyIndicator.hide();
+                        oViewModel.setProperty("/attachmentList", oResp.results);
+                    }.bind(this),
+                    error: function (oError) {
+                        BusyIndicator.hide();
+                        oViewModel.setProperty("/attachmentList", []);
+                        messenger.error(JSON.parse(oError.responseText).error.message.value);
+                    }.bind(this)
+                });
+
+            },
+
+            getDownloadUrl: function (sRequestnum, sFileName, sDocId) {
+                var oModel = this.getModel();
+                var sUrl = oModel.sServiceUrl + "/AttachmentSet(Requestnum='" + sRequestnum + "',DocId=" + sDocId + ")/$value";
+                return sUrl;
+            },
+
+            onRemoveAttachment: function (oEvent) {
+                var oSource = oEvent.getSource();
+                const oContext = oSource.getBindingContext("viewModel");
+                this.removeItem(oContext);
+            },
+            removeItem: function (oContext) {
+                var oResourceBundle = this.getResourceBundle(),
+                    oViewModel = this.getModel("viewModel"),
+                    sPath = oContext.getPath(),
+                    sFileName = oViewModel.getProperty(sPath + "/Filename"),
+                    sTitle = oResourceBundle.getText("CONFIRM_TITLE");
+
+                var sMessage = oResourceBundle.getText(
+                    "removeDocumentWarningMsg",
+                    sFileName
+                );
+                messenger.confirm(sTitle, sMessage, "Confirm", null, function () {
+                    if (sPath.split("/")[2]) {
+                        var index = sPath.split("/")[2];
+                        var data = oViewModel.getProperty("/attachmentList");
+                        this.oItemsProcessor.splice(index, 1);
+                        data.splice(index, 1);
+                        oViewModel.setProperty("/attachmentList", data);
+                        oViewModel.setProperty("/canEdit", data.length === 0);
+                        oViewModel.refresh(true);
+                    }
+
+                }.bind(this));
+            },
+            onDeleteAttachment: function (oEvent) {
+
+                var oSource = oEvent.getSource();
+                const oContext = oSource.getBindingContext("viewModel");
+
+                var oResourceBundle = this.getResourceBundle(),
+                    oViewModel = this.getModel("viewModel"),
+                    sPath = oContext.getPath(),
+                    objectAtt = oViewModel.getProperty(sPath),
+                    sFileName = oViewModel.getProperty(sPath + "/Filename"),
+                    sTitle = oResourceBundle.getText("CONFIRM_TITLE");
+
+                var sMessage = oResourceBundle.getText(
+                    "deleteDocumentWarningMsg",
+                    sFileName
+                );
+
+                messenger.confirm(sTitle, sMessage, "Confirm", null, function () {
+                    this.deleteAttachment(objectAtt);
+                }.bind(this));
+            },
+
+            deleteAttachment: function (objectAtt) {
+                var oResourceBundle = this.getResourceBundle(),
+                    oModel = this.getModel();
+                var that = this;
+                var sUrl = oModel.createKey("/AttachmentSet", {
+                    Requestnum: objectAtt.Requestnum,
+                    DocId: objectAtt.DocId
+                });
+
+                BusyIndicator.show();
+
+                oModel.remove(sUrl, {
+                    success: function () {
+
+                        BusyIndicator.hide();
+                        that.readAttachmentsData();
+
+                        messenger.success(
+                            oResourceBundle.getText("postAttDelSuccMessage")
+                        );
+
+                    }.bind(this),
+
+                    error: function (oError) {
+
+                        BusyIndicator.hide();
+
+                        messenger.error(
+                            JSON.parse(oError.responseText).error.message.value
+                        );
+
+                    }.bind(this)
+                });
+            },
+
+            onUploadTableFinished: function () {
+                var oViewModel = this.getModel("viewModel"),
+                    aAttachmentList = oViewModel.getProperty("/attachmentList") || [],
+                    iCount = aAttachmentList.length;
+                var sText = "Document (" + iCount + ")";
+                this.byId("idAttachmentCount").setText(sText);
+            },
+            onPluginActivated: function (oEvent) {
+
+                this.oItemsProcessor = [];
+                this.iNoOfAttachments = 0;
+                this.iUploadCount = 0;
+                this.sUploadMessage = "";
+
+                this.oUploadPlugin = oEvent.getParameter("oPlugin");
+
+                var oUploadActionBtn = this.byId("uploadButton"),
+                    oUploadBtn = oUploadActionBtn.getAggregation("_actionButton");
+
+                oUploadBtn.setIcon("sap-icon://upload");
+                oUploadBtn.setStyle("Emphasized");
+                oUploadBtn.setIconFirst(true);
+            },
+            onAfterRendering: function () {
+                this.getView().addStyleClass("sapUiSizeCompact");
+            },
+            onFileNameLengthExceed: function () {
+                var oResourceBundle = this.getResourceBundle();
+                messenger.error(oResourceBundle.getText("FileLengthExceededErrMsg"));
+            },
+            onFileSizeExceed: function () {
+                var oResourceBundle = this.getResourceBundle();
+                messenger.error(oResourceBundle.getText("fileSizeExceedErrorMsg"));
+            },
+
+            onFileTypeMismatch: function () {
+                var oResourceBundle = this.getResourceBundle();
+                messenger.error(oResourceBundle.getText("fileTypeMisMatchErrorMsg"));
+            },
+            itemValidationCallback: function (oItemInfo) {
+
+                var oItemDetails = oItemInfo.oItem,
+                    oViewModel = this.getModel("viewModel"),
+                    aAttachmentList = oViewModel.getProperty("/attachmentList") || [];
+
+                if (
+                    oItemDetails.getFileName() !== null &&
+                    oItemDetails.getFileName() !== undefined &&
+                    oItemDetails.getFileName().endsWith(".msg")
+                ) {
+                    let fileType = "application/vnd.ms-outlook";
+                    oItemDetails.setMediaType(fileType);
+                }
+
+                aAttachmentList.push({
+                    "Filename": oItemDetails.getFileName(),
+                    "Mimetype": oItemDetails.getMediaType(),
+                    "CreatedBy": sap.ushell.Container.getUser().getFullName(),
+                    "CreatedOn": this.formatDate(new Date())
+                });
+
+                oViewModel.setProperty("/attachmentList", aAttachmentList);
+                oViewModel.setProperty("/canEdit", false);
+
+                const { oItem } = oItemInfo;
+
+                var oItemPromise = new Promise((resolve, reject) => {
+
+                    this.oItemsProcessor.push({
+                        item: oItem,
+                        resolve: resolve,
+                        reject: reject
+                    });
+
+                });
+
+                // Required
+                this.checkMalwareValidation(oItemInfo);
+
+                return oItemPromise;
+            },
+            checkMalwareValidation: function (oItemInfo) {
+
+                var oResourceBundle = this.getResourceBundle(),
+                    oFileObject = oItemInfo.oItem.getFileObject();
+
+                if (oFileObject) {
+
+                    var reader = new FileReader();
+
+                    reader.onload = function (event) {
+
+                        var aArrayBuffer = event.currentTarget.result;
+                        var sBinaryString = this.convertArratBufferToBinary(aArrayBuffer);
+
+                        var sUrl = this.getBaseURL() + "/malware_api/scan";
+
+                        BusyIndicator.show();
+
+                        jQuery.ajax({
+                            url: sUrl,
+                            type: "POST",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            data: sBinaryString,
+
+                            success: function (oResp) {
+
+                                if (oResp.malwareDetected) {
+                                    this.removeMalwareFile();
+                                    messenger.error(
+                                        oResourceBundle.getText("malwareFileDetectedErrorMsg")
+                                    );
+                                } else {
+                                    BusyIndicator.hide();
+                                }
+
+                            }.bind(this),
+
+                            error: function () {
+
+                                BusyIndicator.hide();
+                                this.removeMalwareFile();
+
+                                messenger.error(
+                                    oResourceBundle.getText("malwareScanFailedErrorMsg")
+                                );
+
+                            }.bind(this)
+                        });
+
+                    }.bind(this);
+
+                    reader.readAsArrayBuffer(oFileObject);
+                }
+            },
+
+            convertArratBufferToBinary: function (aArrayBufferObject) {
+
+                var binary = "";
+
+                const bytes = new Uint8Array(aArrayBufferObject);
+                const len = bytes.byteLength;
+
+                for (let i = 0; i < len; i++) {
+                    binary += String.fromCharCode(bytes[i]);
+                }
+
+                return binary;
+            },
+
+            removeMalwareFile: function () {
+
+                var oViewModel = this.getModel("viewModel"),
+                    aAttachmentList = oViewModel.getProperty("/attachmentList");
+
+                aAttachmentList.pop();
+                this.oItemsProcessor.pop();
+
+                oViewModel.setProperty("/attachmentList", aAttachmentList);
+                oViewModel.refresh();
+
+                BusyIndicator.hide();
+            },
+
+            onUploadComplete: function (oEvent) {
+
+                var oResourceBundle = this.getResourceBundle(),
+                    staus = oEvent.getParameter("status");
+
+                this.iUploadCount = this.iUploadCount + 1;
+
+                if (staus === 500 || staus === 400 || staus === 415) {
+
+                    this.isAttachmentFail = true;
+
+                    var oParser = new DOMParser();
+                    var oResponse = oParser.parseFromString(
+                        oEvent.getParameter("response"),
+                        "text/xml"
+                    );
+
+                    var aMessages = oResponse.getElementsByTagName("message");
+
+                    if (aMessages && aMessages.length > 0) {
+                        var sMessage = aMessages[0].innerHTML;
+                        this.sUploadMessage = sMessage + "\n";
+                    }
+                }
+
+                if (this.iNoOfAttachments === this.iUploadCount) {
+
+                    BusyIndicator.hide();
+
+                    if (this.isAttachmentFail) {
+
+                        messenger.error(this.sUploadMessage);
+
+                    } else {
+
+                        if (this.sStatusCode === "DF") {
+
+                            messenger.success(
+                                oResourceBundle.getText(
+                                    "SavedMessage"
+                                ),
+                                function () {
+                                    this.onNavBack();
+                                }.bind(this)
+                            );
+
+                        } else if (this.sStatusCode === "SB") {
+
+                            messenger.success(
+                                oResourceBundle.getText(
+                                    "SubmittedMessage"
+                                ),
+                                function () {
+                                    this.onNavBack();
+                                }.bind(this)
+                            );
+
+                        }
+                    }
+                }
+            },
+            fileUpload: function (aAttachmentList) {
+                var oModel = this.getModel(),
+                    aAttachments = this.oItemsProcessor,
+                    oResourceBundle = this.getResourceBundle(),
+                    sUrl = oModel.sServiceUrl;
+                var oViewModel = this.getModel("viewModel");
+                let sRequestnum = oViewModel.getProperty("/Requestnum");
+                var sType = "";
+                // //Set the Message
+                var sMessage = oResourceBundle.getText("SubmitSuccessMsg");
+                //Loop And upload the files
+                if (aAttachments && aAttachments.length > 0) {
+                    this.iNoOfAttachments = aAttachments.length;
+                    var sAttachmentLength = aAttachments.length;
+                    for (var i = 0; i < aAttachments.length; i++) {
+                        var oAttachment = aAttachments[i].item;
+                        oAttachment.addHeaderField(new sap.ui.core.Item({
+                            key: "slug",
+                            text: sRequestnum + "/" + oAttachment.getFileName()
+                        }));
+                        oAttachment.addHeaderField(new sap.ui.core.Item({
+                            key: "X-CSRF-Token",
+                            text: oModel.getSecurityToken()
+                        }));
+                        console.log(oModel.getSecurityToken());
+                        this.oUploadPlugin.setUploadUrl(sUrl + "/AttachmentSet");
+
+                        sAttachmentLength = sAttachmentLength - 1;
+                        aAttachments[i].resolve(oAttachment);
+                    }
+                }
+
+                else {
+                    // messenger.success(sMessage, function () {
+                    //     this.getRouter().navTo("RouteDashboard", {}, {}, true);
+                    // }.bind(this));
+                }
+            },
+            getBaseURL: function () {
+                var appId = this.getOwnerComponent().getManifestEntry("/sap.app/id");
+                var appPath = appId.replaceAll(".", "/");
+                var appModulePath = jQuery.sap.getModulePath(appPath);
+                return appModulePath;
+            },
         });
     });

@@ -30,13 +30,13 @@
                     <upload:ActionsPlaceholder
                         id="uploadButton"
                         placeholderFor="UploadButtonPlaceholder"
-                        visible="{viewModel>/canEdit}"
+                        visible="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
                     />
                 </OverflowToolbar>
             </headerToolbar>
             <dependents>
                 <plugins:UploadSetwithTable
-                    uploadUrl="/sap/opu/odata/SAP/ZSD_TARRIF_SRV/AttachmentSet"
+                    uploadUrl="/sap/opu/odata/sap/ZHCM_IEPF_DATA_SRV/ZHCM_CDS_IEPF_ATCHMT"
                     multiple="false"
                     actions="uploadButton"
                     fileTypes="pdf,jpg,png,xlsx,xls,docx"
@@ -98,7 +98,7 @@
                     demandPopin="true"
                     minScreenWidth="tablet"
                     importance="High"
-                    visible="{= ${viewModel>/WorkProjectionDetail/visible}}"
+                    visible="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
                 />
             </columns>
             <items>
@@ -125,20 +125,20 @@
                             </VBox>
                         </HBox>
                         <Text text="{viewModel>Mimetype}" />
-                        <Text text="{viewModel>updatedby}" />
-                        <Text text="{viewModel>updatedon}" />
+                        <Text text="{viewModel>CreatedBy}" />
+                        <Text text="{path:'viewModel>CreatedOn',formatter:'.formatter.formatDate'}" />
                         <HBox>
                             <Button
                                 icon="sap-icon://delete"
                                 type="Transparent"
                                 press="onRemoveAttachment"
-                                visible="{= !${viewModel>Url} &amp;&amp; ${viewModel>/Status} !== 'Submitted' }"
+                                visible="{= ${viewModel>Url} ? false : true }"
                             />
                             <Button
                                 icon="sap-icon://delete"
                                 type="Transparent"
                                 press="onDeleteAttachment"
-                                visible="{= !!${viewModel>Url} &amp;&amp; ${viewModel>/Status} !== 'Submitted' }"
+                                visible="{= ${viewModel>Url} ? true : false }"
                             />
                         </HBox>
                     </cells>

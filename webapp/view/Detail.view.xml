@@ -121,6 +121,7 @@
                             <uxap:ObjectPageSection
                                 title="{i18n>iepf4Details}"
                                 titleUppercase="false"
+                                visible="{= ${viewModel>/selectedType} === 'B'}"
                             >
                                 <uxap:subSections>
                                     <uxap:ObjectPageSubSection>
@@ -152,7 +153,7 @@
                                     </uxap:ObjectPageSubSection>
                                 </uxap:subSections>
                             </uxap:ObjectPageSection>
-                            <!-- <uxap:ObjectPageSection
+                            <uxap:ObjectPageSection
                                 title="{i18n>attachments}"
                                 titleUppercase="false"
                             >
@@ -168,7 +169,25 @@
                                         </uxap:blocks>
                                     </uxap:ObjectPageSubSection>
                                 </uxap:subSections>
-                            </uxap:ObjectPageSection> -->
+                            </uxap:ObjectPageSection>
+                            <uxap:ObjectPageSection
+                                title="{i18n>historyRemarks}"
+                                titleUppercase="false"
+                                visible="{= ${viewModel>/requestDetails/Status} !== 'New'}"
+                            >
+                                <uxap:subSections>
+                                    <uxap:ObjectPageSubSection>
+                                        <uxap:blocks>
+                                            <VBox>
+                                                <core:Fragment
+                                                    fragmentName="com.nhpc.zhriepfentrecs1.fragments.HistoryRemarks"
+                                                    type="XML"
+                                                />
+                                            </VBox>
+                                        </uxap:blocks>
+                                    </uxap:ObjectPageSubSection>
+                                </uxap:subSections>
+                            </uxap:ObjectPageSection>
                         </uxap:sections>
                     </uxap:ObjectPageLayout>
                 </content>
@@ -180,7 +199,7 @@
                             type="Success"
                             press="handleSubmitBtnPress"
                             icon="sap-icon://create"
-                            visible="{= ${viewModel>/requestDetails/Status} !== '01' &amp;&amp; ${viewModel>/requestDetails/Status} !== '02' }"
+                            visible="{= ${viewModel>/requestDetails/Status} === 'New' || ${viewModel>/requestDetails/Status} === '05' || ${viewModel>/requestDetails/Status} === '06' }"
                         />
                     </OverflowToolbar>
                 </footer>

@@ -5,41 +5,134 @@ sap.ui.define([
     "sap/ui/export/Spreadsheet",
     "com/nhpc/zhriepfentrecs1/utils/messenger",
     "com/nhpc/zhriepfentrecs1/utils/formatter",
-    "sap/ui/core/BusyIndicator"
-], (BaseController, Filter, FilterOperator, Spreadsheet, messenger, Formatter, BusyIndicator) => {
+    "sap/ui/core/BusyIndicator",
+    "sap/ui/core/library",
+    "sap/ui/core/Fragment"
+], (BaseController, Filter, FilterOperator, Spreadsheet, messenger, Formatter, BusyIndicator, coreLibrary, Fragment) => {
     "use strict";
-
+    const ValueState = coreLibrary.ValueState;
     return BaseController.extend("com.nhpc.zhriepfentrecs1.controller.Detail", {
         formatter: Formatter,
         onInit() {
+            this.oItemsProcessor = [];
             this.getOwnerComponent().getRouter().getRoute("RouteDetail").attachPatternMatched(this._onRoutePatternMatched, this);
         },
 
         _onRoutePatternMatched: function (oEvent) {
             var oArgs = oEvent.getParameter("arguments");
-            var sTransactionId = oArgs.TransactionId;
+            let sRequestNumber = oArgs.RequestNumber;
             var oViewModel = this.getView().getModel("viewModel");
-            oViewModel.setProperty("/TransactionId", sTransactionId);
-            this.getView().getModel("sharesModel").setProperty("/data", []);
-            this.getView().getModel("dividendModel").setProperty("/data", []);
-            if (sTransactionId) {
-                this.getTransactionDetails(sTransactionId);
+            oViewModel.setProperty("/Requestnum", sRequestNumber);
+            let oResourceBundle = this.getResourceBundle();
+            let oModel = this.getModel();
+            oViewModel.setProperty("/attachmentList", []);
+            this.resetValueStates();
+            if (sRequestNumber) {
+                this.byId("objPageHeader").setText(oResourceBundle.getText("iepfEntitlementRecord", [sRequestNumber]));
+                this.byId("objPageHeader1").setText(oResourceBundle.getText("iepfEntitlementRecord", [sRequestNumber]));
+                this.getRequestData(sRequestNumber);
+                this.readAttachmentsData();
             } else {
-                if (!oViewModel.getProperty("/selectedType")) {
-                    this.getOwnerComponent().getRouter().navTo("RouteDashboard", {}, {}, true);
-                } else {
-                    this.byId("objPageHeader").setText(this.getResourceBundle().getText("iepfRequestPage"));
-                    this.byId("objPageHeader1").setText(this.getResourceBundle().getText("iepfRequestPage"));
-                    this.getDefaultEmployeeDetails();
-                }
+                this.byId("objPageHeader").setText(oResourceBundle.getText("createDialogTitle"));
+                this.byId("objPageHeader1").setText(oResourceBundle.getText("createDialogTitle"));
+                oViewModel.setProperty("/requestDetails/Status", "New");
+                oViewModel.setProperty("/requestDetails/StatusText", "New");
+                this.getDefaultEmployeeDetails();
             }
+        },
+
+        resetValueStates: function () {
+            let oViewModel = this.getModel("viewModel");
+            oViewModel.setProperty("/valueState/nameOfClaimant", ValueState.None);
+            oViewModel.setProperty("/valueState/SrnOfWebIEPF5", ValueState.None);
+            oViewModel.setProperty("/valueState/SRNForEVerification", ValueState.None);
+            oViewModel.setProperty("/valueState/DateOfFilingOfIEPF5", ValueState.None);
+            oViewModel.setProperty("/valueState/Status", ValueState.None);
+
+            oViewModel.setProperty("/valueStateText/nameOfClaimant", "");
+            oViewModel.setProperty("/valueStateText/SrnOfWebIEPF5", "");
+            oViewModel.setProperty("/valueStateText/SRNForEVerification", "");
+            oViewModel.setProperty("/valueStateText/DateOfFilingOfIEPF5", "");
+            oViewModel.setProperty("/valueStateText/Status", "");
+
+            // oViewModel.setProperty("/nameOfClaimant", "");
+            oViewModel.setProperty("/SrnOfWebIEPF5", "");
+            oViewModel.setProperty("/SRNForEVerification", "");
+            oViewModel.setProperty("/DateOfFilingOfIEPF5", "");
+            oViewModel.setProperty("/Status", "");
+        },
+
+        getRequestData: function (sRequestNumber) {
+            let oModel = this.getModel();
+            let oViewModel = this.getModel("viewModel");
+            let aFilters = [
+                new Filter("Requestnum", FilterOperator.EQ, sRequestNumber),
+                new Filter("Accessmode", FilterOperator.EQ, "E")
+            ];
+            BusyIndicator.show(0);
+            oModel.read("/ZHCM_ROOT_CDS_IEPF_HEAD2", {
+                filters: aFilters,
+                urlParameters: {
+                    "$expand": "to_Dividend1,to_Dividend7,to_Share,to_Applog"
+                },
+                success: function (aData) {
+                    if (aData.results.length > 0) {
+                        let oData = aData.results[0];
+                        oViewModel.setProperty("/requestDetails/EmployeeId", oData.Empid);
+                        oViewModel.setProperty("/requestDetails/EmployeeName", oData.Empname);
+                        oViewModel.setProperty("/requestDetails/CompanyCode", oData.Compcode);
+                        oViewModel.setProperty("/requestDetails/EmployeeGrade", oData.Empgradecode);
+                        oViewModel.setProperty("/requestDetails/EmployeeSubgrp", oData.Empsubgrp);
+                        oViewModel.setProperty("/requestDetails/EmployeeSubgrpText", oData.Empsubgrptxt);
+                        oViewModel.setProperty("/requestDetails/PersonnelSubArea", oData.Empsubarea);
+                        oViewModel.setProperty("/requestDetails/PersonnelSubAreaText", oData.Empsubareatext);
+                        oViewModel.setProperty("/requestDetails/Department", oData.Empdept);
+                        oViewModel.setProperty("/requestDetails/PositionText", oData.Empposition);
+                        oViewModel.setProperty("/requestDetails/Status", oData.Status);
+                        oViewModel.setProperty("/requestDetails/StatusText", oData.Statustext);
+                        oViewModel.setProperty("/selectedType", oData.Uploadtype);
+                        oViewModel.setProperty("/iepfType", oData.Iepftype);
+                        oViewModel.setProperty("/keyType", oData.Keytype);
+                        oViewModel.setProperty("/nameOfClaimant", oData.Claimantname);
+                        oViewModel.setProperty("/AuthorizationName", oData.Authorizationname);
+                        oViewModel.setProperty("/SrnOfWebIEPF5", oData.Srnwebiepf5);
+                        oViewModel.setProperty("/SRNForEVerification", oData.Srneverification);
+                        oViewModel.setProperty("/DateOfFilingOfIEPF5", oData.Dofipf5);
+                        oViewModel.setProperty("/Status", oData.Status);
+                        oViewModel.setProperty("/Requestnum", oData.Requestnum);
+                        if (oData.Keytype === "C") {
+                            oViewModel.setProperty("/ClientID", oData.Clientid);
+                            oViewModel.setProperty("/DPID", oData.Dpid);
+                        } else if (oData.Keytype === "F") {
+                            oViewModel.setProperty("/FolioNumber", oData.Foliono);
+                        }
+                        oViewModel.setProperty(
+                            "/IEPF1",
+                            oData.to_Dividend1?.results || []
+                        );
+                        oViewModel.setProperty(
+                            "/IEPF7",
+                            oData.to_Dividend7?.results || []
+                        );
+                        oViewModel.setProperty(
+                            "/IEPF4",
+                            oData.to_Share?.results || []
+                        );
+                        oViewModel.setProperty("/History", oData.to_Applog.results);
+                    }
+                    BusyIndicator.hide();
+                },
+                error: function (oError) {
+                    BusyIndicator.hide();
+                    console.error("Error fetching request data:", oError);
+                }
+            });
         },
 
         getDefaultEmployeeDetails: function () {
             var oModel = this.getView().getModel(),
                 oViewModel = this.getView().getModel("viewModel");
             BusyIndicator.show(0);
-            oViewModel.setProperty("/TransactionId", "");
             oModel.read("/ZHCM_CDS_IEPF_EMPLOGGEDINFO", {
                 success: function (oResp) {
                     BusyIndicator.hide();
@@ -55,9 +148,6 @@ sap.ui.define([
                         oViewModel.setProperty("/requestDetails/PersonnelSubAreaText", oResp.results[0].SUB_AREA_TEXT);
                         oViewModel.setProperty("/requestDetails/Department", oResp.results[0].DEP_CODE);
                         oViewModel.setProperty("/requestDetails/PositionText", oResp.results[0].DESIG);
-
-                        var oRespData = $.extend(true, {}, oResp.results[0]);
-                        // this.setTransactionData(oRespData);
                     }
                 }.bind(this),
                 error: function (oError) {
@@ -69,283 +159,33 @@ sap.ui.define([
             })
         },
 
-        getTransactionDetails: function (sTransactionId) {
-            var oModel = this.getView().getModel(),
-                oViewModel = this.getView().getModel("viewModel"),
-                aFilters = [];
-
-            BusyIndicator.show(0);
-            aFilters.push(new Filter("TransId", FilterOperator.EQ, sTransactionId));
-            oModel.read(`/ZHCM_CDS_IEPF_HEADER('${sTransactionId}')`, {
-                // filters: aFilters,
-                urlParameters: {
-                    "$expand": "to_share,to_dividend"
-                },
-                success: function (oResp) {
-                    BusyIndicator.hide();
-                    if (oResp) {
-                        oViewModel.setProperty("/selectedType", oResp.Uploadtype);
-                        // Start of Change: 08.10.2026 : Balamurugan : Financial Year and Month-Year Fields Added
-                        let selectedType = oResp.Uploadtype;
-                        if (selectedType === "D") {
-                            oViewModel.setProperty("/finYear", oResp.Finyr);
-                        }
-                        if (selectedType === "S") {
-                            oViewModel.setProperty("/monthYear", oResp.Formonyear);
-                        }
-                        // End of Change: 08.10.2026 : Balamurugan : Financial Year and Month-Year Fields Added
-                        oViewModel.setProperty("/requestDetails/Status", oResp.Status);
-                        oViewModel.setProperty("/requestDetails/StatusText", oResp.Statustext);
-                        oViewModel.setProperty("/requestDetails/EmployeeId", oResp.Empid);
-                        oViewModel.setProperty("/requestDetails/EmployeeName", oResp.Empname);
-                        oViewModel.setProperty("/requestDetails/CompanyCode", oResp.Compcode);
-                        oViewModel.setProperty("/requestDetails/EmployeeGrade", oResp.Empgradecode);
-                        oViewModel.setProperty("/requestDetails/EmployeeSubgrp", oResp.Empsubgrp);
-                        oViewModel.setProperty("/requestDetails/EmployeeSubgrpText", oResp.Empsubgrptxt);
-                        oViewModel.setProperty("/requestDetails/PersonnelSubArea", oResp.Empsubarea);
-                        oViewModel.setProperty("/requestDetails/PersonnelSubAreaText", oResp.Empsubareatext);
-                        oViewModel.setProperty("/requestDetails/Department", oResp.Empdept);
-                        oViewModel.setProperty("/requestDetails/PositionText", oResp.Empposition);
-                        oViewModel.setProperty("/submitType", oResp.Status)
-                        this.byId("objPageHeader").setText(this.getResourceBundle().getText("createdIEPFRequest", [sTransactionId]));
-                        this.byId("objPageHeader1").setText(this.getResourceBundle().getText("createdIEPFRequest", [sTransactionId]));
-                        var oRespData = $.extend(true, {}, oResp);
-                        this.setTransactionData(oRespData);
-                    }
-                }.bind(this),
-                error: function (oError) {
-                    BusyIndicator.hide();
-                    messenger.error(JSON.parse(oError.responseText).error.message.value, function () {
-                        this.getRouter().navTo("RouteDashboard", {}, {}, true);
-                    }.bind(this));
-                }.bind(this)
-            });
-
-        },
-
         getResourceBundle: function () {
             return this.getOwnerComponent()
                 .getModel("i18n")
                 .getResourceBundle();
         },
 
-        processUploadedData: function (data, sheetName) {
-            const oViewModel = this.getView().getModel("viewModel");
-            const oResourceBundle = this.getResourceBundle();
-            const selectedType = oViewModel.getProperty("/selectedType");
-            if (!data || data.length === 0) {
-                messenger.error(oResourceBundle.getText("noDataFoundInFileMsg"));
-                return;
-            }
-            let columnMapping = {};
-            if (sheetName === "IEPFSharesList") {
-                columnMapping = {
-                    "DP-ID": "Invdpid",
-                    "Client ID": "Invclientid",
-                    "Folio Number": "Invfolionumber",
-                    "Investor First Name": "Invfname",
-                    "Investor Middle Name": "Invsmname",
-                    "Investor Last Name": "Invlname",
-                    "Father/Husband First Name": "Invfhfname",
-                    "Father/Husband Middle Name": "Invfhmname",
-                    "Father/Husband Last Name": "Invfhlname",
-                    "Address": "Invaddress",
-                    "Country": "Invcountry",
-                    "State": "Invstate",
-                    "District": "Invdistrict",
-                    "PIN Code": "Invpincode",
-                    "Number of Shares": "Invnoofshares",
-                    "Nominal Value of Shares": "Invnominalvalueofshare",
-                    "Actual Date of Transfer to IEPF": "Invdateofsharetransfer2iepf"
-                };
-            } else if (sheetName === "IEPFDividendList") {
-                columnMapping = {
-                    "DP-ID": "Invdpid",
-                    "Client ID": "Invclientid",
-                    "Folio Number": "Invfolionumber",
-                    "Investor First Name": "Invfname",
-                    "Investor Middle Name": "Invsmname",
-                    "Investor Last Name": "Invlname",
-                    "Father/Husband First Name": "Invfhfname",
-                    "Father/Husband Middle Name": "Invfhmname",
-                    "Father/Husband Last Name": "Invfhlname",
-                    "Address": "Invaddress",
-                    "Country": "Invcountry",
-                    "State": "Invstate",
-                    "District": "Invdistrict",
-                    "PIN Code": "Invpincode",
-                    "Investment Type": "Investmenttype",
-                    "Amount Transferred": "Invamounttransfered",
-                    "Date of Event": "Invdateofevent"
-                };
-            }
-            const requiredColumns = [
-                // "DP-ID Client-ID Account Number",
-                // "Folio Number"
-            ];
-            const invalidRows = [];
-            data.forEach(function (row, index) {
-                const missingFields = requiredColumns.filter(function (column) {
-                    return row[column] == null ||
-                        String(row[column]).trim() === "";
-                });
-                if (missingFields.length > 0) {
-                    invalidRows.push(
-                        `${oResourceBundle.getText("row")}${index + 2}: ${missingFields.join(", ")}`
-                    );
-                }
-            });
-            if (invalidRows.length > 0) {
-                messenger.error(
-                    oResourceBundle.getText("missingRequiredFieldsMsg") +
-                    invalidRows.join("\n")
-                );
-                return;
-            }
-            const mappedData = data.map(function (row) {
-                const newRow = {};
-                Object.keys(columnMapping).forEach(function (excelColumn) {
-                    const backendField = columnMapping[excelColumn];
-                    const value = row[excelColumn];
-                    newRow[backendField] =
-                        value == null ? "" : String(value);
-                });
-                return newRow;
-            });
-            this._uploadedData = mappedData;
-            if (selectedType === "S") {
-                const oModel = this.getView().getModel("sharesModel");
-                oModel.setProperty("/data", mappedData);
-                const oTable = this.byId("idSharesTable");
-                const oRowMode = oTable.getRowMode();
-                if (mappedData.length > 0) {
-                    oRowMode.setRowCount(Math.min(mappedData.length, 5));
-                }
-            } else if (selectedType === "D") {
-                const oModel = this.getView().getModel("dividendModel");
-                oModel.setProperty("/data", mappedData);
-
-                const oTable = this.byId("idDividendTable");
-                const oRowMode = oTable.getRowMode();
-
-                if (mappedData.length > 0) {
-                    oRowMode.setRowCount(Math.min(mappedData.length, 5));
-                }
-            }
-            messenger.success(
-                mappedData.length + " " +
-                oResourceBundle.getText("recordsUploadedSuccessfullyMsg")
-            );
-            oViewModel.refresh(true);
-        },
-
-        onDownload: function () {
-            const sSelectedType = this.getView().getModel("viewModel").getProperty("/selectedType");
-            const oResourceBundle = this.getResourceBundle();
-            let aData = [];
-            let aColumns = [];
-            if (sSelectedType === "S") {
-                aData = this.getView().getModel("sharesModel").getProperty("/data");
-                aColumns = [
-                    { label: oResourceBundle.getText("dpIdClientIdAccountNumber"), property: "Invdpidclientidaccntnum" },
-                    { label: oResourceBundle.getText("folioNumber"), property: "Invfolionumber" },
-                    { label: oResourceBundle.getText("investorFirstName"), property: "Invfname" },
-                    { label: oResourceBundle.getText("investorMiddleName"), property: "Invsmname" },
-                    { label: oResourceBundle.getText("investorLastName"), property: "Invlname" },
-                    { label: oResourceBundle.getText("fatherHusbandFirstName"), property: "Invfhfname" },
-                    { label: oResourceBundle.getText("fatherHusbandMiddleName"), property: "Invfhmname" },
-                    { label: oResourceBundle.getText("fatherHusbandLastName"), property: "Invfhlname" },
-                    { label: oResourceBundle.getText("address"), property: "Invaddress" },
-                    { label: oResourceBundle.getText("country"), property: "Invcountry" },
-                    { label: oResourceBundle.getText("state"), property: "Invstate" },
-                    { label: oResourceBundle.getText("district"), property: "Invdistrict" },
-                    { label: oResourceBundle.getText("pinCode"), property: "Invpincode" },
-                    { label: oResourceBundle.getText("numberOfShares"), property: "Invnoofshares" },
-                    { label: oResourceBundle.getText("nominalValueOfShares"), property: "Invnominalvalueofshare" },
-                    { label: oResourceBundle.getText("actualDateOfTransferToIEPF"), property: "Invdateofsharetransfer2iepf" }
-                ];
-            } else {
-                aData = this.getView().getModel("dividendModel").getProperty("/data");
-                aColumns = [
-                    { label: oResourceBundle.getText("dpIdClientIdAccountNumber"), property: "Invdpidclientidaccntnum" },
-                    { label: oResourceBundle.getText("folioNumber"), property: "Invfolionumber" },
-                    { label: oResourceBundle.getText("investorFirstName"), property: "Invfname" },
-                    { label: oResourceBundle.getText("investorMiddleName"), property: "Invsmname" },
-                    { label: oResourceBundle.getText("investorLastName"), property: "Invlname" },
-                    { label: oResourceBundle.getText("fatherHusbandFirstName"), property: "Invfhfname" },
-                    { label: oResourceBundle.getText("fatherHusbandMiddleName"), property: "Invfhmname" },
-                    { label: oResourceBundle.getText("fatherHusbandLastName"), property: "Invfhlname" },
-                    { label: oResourceBundle.getText("address"), property: "Invaddress" },
-                    { label: oResourceBundle.getText("country"), property: "Invcountry" },
-                    { label: oResourceBundle.getText("state"), property: "Invstate" },
-                    { label: oResourceBundle.getText("district"), property: "Invdistrict" },
-                    { label: oResourceBundle.getText("pinCode"), property: "Invpincode" },
-                    { label: oResourceBundle.getText("investmentType"), property: "Investmenttype" },
-                    { label: oResourceBundle.getText("amountTransferred"), property: "Invamounttransfered" },
-                    { label: oResourceBundle.getText("dateOfEvent"), property: "Invdateofevent" }
-                ];
-            }
-            if (!aData || !aData.length) {
-                messenger.error(oResourceBundle.getText("noDataToDownloadMsg"));
-                return;
-            }
-            const oSettings = {
-                workbook: {
-                    columns: aColumns,
-                    context: {
-                        sheetName: sSelectedType === "S" ? oResourceBundle.getText("sharesSheetName") : oResourceBundle.getText("dividendSheetName")
-                    }
-                },
-                dataSource: aData,
-                fileName: sSelectedType === "S" ? oResourceBundle.getText("sharesTemplateDownloadReportFileName") : oResourceBundle.getText("dividendTemplateDownloadReportFileName")
-            };
-            const oSpreadsheet = new Spreadsheet(oSettings);
-            oSpreadsheet.build().finally(function () {
-                oSpreadsheet.destroy();
-            });
-        },
-
-        handleInterimSubmitBtnPress: function (oEvent) {
-            var oResourceBundle = this.getResourceBundle(),
-                sTitle = oResourceBundle.getText("CONFIRM_TITLE"),
-                bProceed = this.validateSubmitRequestDetails(),
-                sText = oResourceBundle.getText("CONFIRM_TEXT_INTERIM_REQUEST");
-            this.sActionFlag = "Interim";
-            if (bProceed) {
-                messenger.confirm(sTitle, sText, "Confirm", null, function () {
-                    BusyIndicator.show(0);
-                    var oModel = this.getView().getModel(),
-                        oPayload = this.createRequestPayload();
-                    oModel.create("/ZHCM_CDS_IEPF_HEADER", oPayload, {
-                        success: function (oResp) {
-                            if (oResp.TRANS_ID) {
-                                this.TRANS_ID = oResp.TRANS_ID;
-                                BusyIndicator.hide();
-                                messenger.success(oResourceBundle.getText("iepfRequestInterimSuccessMsg", oResp.TRANS_ID), () => {
-                                    this.getOwnerComponent().getRouter().navTo("RouteDashboard", {}, {}, true);
-                                });
-                            }
-                        }.bind(this),
-                        error: function (oError) {
-                            BusyIndicator.hide();
-                            messenger.error(JSON.parse(oError.responseText).error.message.value);
-                        }.bind(this)
-                    });
-                }.bind(this));
-            }
-        },
-
         createRequestPayload: function () {
             var oViewModel = this.getView().getModel("viewModel"),
-                oRequestDetails = oViewModel.getProperty("/requestDetails"),
-                oShareModel = this.getView().getModel("sharesModel"),
-                oDividendModel = this.getView().getModel("dividendModel"),
-                oSharesData = oShareModel.getProperty("/data"),
-                oDividendData = oDividendModel.getProperty("/data");
+                oRequestDetails = oViewModel.getProperty("/requestDetails");
+            let sType = oViewModel.getProperty("/selectedType");
+            let sReqNo = oViewModel.getProperty("/Requestnum");
+            let oView = this.getView();
+            let aIEPF1Data = oViewModel.getProperty("/IEPF1") || [];
+            let aIEPF4Data = oViewModel.getProperty("/IEPF4") || [];
+            let aIEPF7Data = oViewModel.getProperty("/IEPF7") || [];
+            let aIEPF1Selected = oView.byId("idIEPF1Table").getSelectedItems()
+                .map(oItem => oItem.getBindingContext("viewModel").getObject());
+            let aIEPF4Selected = oView.byId("idIEPF4Table").getSelectedItems()
+                .map(oItem => oItem.getBindingContext("viewModel").getObject());
+            let aIEPF7Selected = oView.byId("idIEPF7Table").getSelectedItems()
+                .map(oItem => oItem.getBindingContext("viewModel").getObject());
+            let sKeyType = oViewModel.getProperty("/keyType");
+
+            let sIEPF1 = sReqNo ? aIEPF1Data : aIEPF1Selected;
+            let sIEPF4 = sReqNo ? aIEPF4Data : aIEPF4Selected;
+            let sIEPF7 = sReqNo ? aIEPF7Data : aIEPF7Selected;
             var oPayload = {
-                Uploadtype: oViewModel.getProperty("/selectedType"),
-                // Status: this.sActionFlag === "Interim" ? "01" : "02",
-                Status: oViewModel.getProperty("/submitType") === "01" ? "01" : "02",
                 Empid: oRequestDetails.EmployeeId,
                 Empname: oRequestDetails.EmployeeName,
                 Compcode: oRequestDetails.CompanyCode,
@@ -356,224 +196,276 @@ sap.ui.define([
                 Empsubareatext: oRequestDetails.PersonnelSubAreaText,
                 Empdept: oRequestDetails.Department,
                 Empposition: oRequestDetails.PositionText,
-                to_share: oViewModel.getProperty("/selectedType") === "S" ? oSharesData : [],
-                to_dividend: oViewModel.getProperty("/selectedType") === "D" ? oDividendData : []
+                Uploadtype: oViewModel.getProperty("/selectedType"),
+                Keytype: oViewModel.getProperty("/keyType"),
+                Claimantname: oViewModel.getProperty("/nameOfClaimant"),
+                Srnwebiepf5: oViewModel.getProperty("/SrnOfWebIEPF5"),
+                Srneverification: oViewModel.getProperty("/SRNForEVerification"),
+                Dofipf5: oViewModel.getProperty("/DateOfFilingOfIEPF5"),
+                Status: oViewModel.getProperty("/Status"),
+                Remarks: oRequestDetails.Remarks,
+                to_Dividend1: [],
+                to_Dividend7: [],
+                to_Share: []
             };
-            // Start of Change: 08.10.2026 : Balamurugan : Financial Year and Month-Year Fields Added
-            let isDividendType = oViewModel.getProperty("/selectedType") === "D";
-            let isSharesType = oViewModel.getProperty("/selectedType") === "S";
-            if (isDividendType) {
-                oPayload.Finyr = oViewModel.getProperty("/finYear");
-            }
-            if (isSharesType) {
-                oPayload.Finyr = oViewModel.getProperty("/finYear");
-                // var sMonthYear = oViewModel.getProperty("/monthYear");
-                // oPayload.Formonyear = sMonthYear;
-            }
-            // End of Change: 08.10.2026 : Balamurugan : Financial Year and Month-Year Fields Added
-            if (oViewModel.getProperty("/TransactionId")) {
-                oPayload.TransId = oViewModel.getProperty("/TransactionId");
+            if (sReqNo) {
+                oPayload.Requestnum = sReqNo;
             } else {
-                oPayload.TransId = "";
+                oPayload.Requestnum = "";
+            }
+            oPayload.to_Dividend1 = sIEPF1.map(i => ({
+                Finyr: i.Finyr,
+                Dividendtype: i.Dividendtype,
+                Invamounttransfered: i.Invamounttransfered,
+                Transid: i.Transid,
+                Sno: i.Sno,
+                Iepftype: i.Iepftype
+            }));
+            oPayload.to_Dividend7 = sIEPF7.map(i => ({
+                Finyr: i.Finyr,
+                Dividendtype: i.Dividendtype,
+                Invamounttransfered: i.Invamounttransfered,
+                Transid: i.Transid,
+                Sno: i.Sno,
+                Iepftype: i.Iepftype
+            }));
+            if (sType === "B") {
+                oPayload.to_Share = sIEPF4.map(i => ({
+                    Finyr: i.Finyr,
+                    Invnominalvalueofshare: i.Invnominalvalueofshare,
+                    Transid: i.Transid,
+                    Sno: i.Sno,
+                    Iepftype: i.Iepftype,
+                    Dpid: i.Dpid,
+                    Clientid: i.Clientid,
+                    Foliono: i.Foliono,
+                    Invnoofshares: i.Invnoofshares
+                }));
+            }
+            if (sKeyType === "C") {
+                oPayload.Clientid = oViewModel.getProperty("/ClientID");
+                oPayload.Dpid = oViewModel.getProperty("/DPID");
+            } else if (sKeyType === "F") {
+                oPayload.Foliono = oViewModel.getProperty("/FolioNumber");
             }
             return oPayload;
         },
 
-        handleSubmitBtnPress: function (oEvent) {
-            var oResourceBundle = this.getResourceBundle(),
-                sTitle = oResourceBundle.getText("CONFIRM_TITLE"),
-                sText = oResourceBundle.getText("CONFIRM_TEXT_FINAL_REQUEST"),
-                bProceed = this.validateSubmitRequestDetails();
-            var oModel = this.getView().getModel();
-            if (bProceed) {
-                messenger.confirm(sTitle, sText, "Confirm", null, function () {
-                    BusyIndicator.show(0);
-                    this.sActionFlag = "Submitted";
-                    let oPayload = this.createRequestPayload();
-                    oModel.create("/ZHCM_CDS_IEPF_HEADER", oPayload, {
-                        success: function (oResp) {
-                            if (oResp.TransId) {
-                                this.TRANS_ID = oResp.TransId;
-                                BusyIndicator.hide();
-                                messenger.success(oResourceBundle.getText("iepfRequestFinalSuccessMsg", oResp.TransId), () => {
-                                    this.getOwnerComponent().getRouter().navTo("RouteDashboard", {}, {}, true);
-                                });
-                            }
-                        }.bind(this),
-                        error: function (oError) {
-                            BusyIndicator.hide();
-                            messenger.error(JSON.parse(oError.responseText).error.message.value);
-                        }.bind(this)
-                    });
-                }.bind(this));
+        handleSubmitBtnPress: async function (oEvent) {
+            let isValid = this.validateSubmitRequestDetails();
+            let oResourceBundle = this.getResourceBundle();
+            if (!isValid) {
+                return;
             }
+            let oViewModel = this.getModel("viewModel");
+            oViewModel.setProperty("/submitEnabled", "false");
+            oViewModel.setProperty("/requestDetails/Remarks", "");
+            if (!this._oRemarksDialog) {
+                this._oRemarksDialog = await Fragment.load({
+                    id: this.getView().getId(),
+                    name: "com.nhpc.zhriepfentrecs1.fragments.Remarks",
+                    controller: this
+                });
+
+                this.getView().addDependent(this._oRemarksDialog);
+            }
+            this._oRemarksDialog.open();
         },
+
+        onDecisionSubmit: function () {
+            let oModel = this.getModel();
+            BusyIndicator.show(0);
+            let oResourceBundle = this.getResourceBundle();
+            let oPayload = this.createRequestPayload();
+            let oViewModel = this.getModel("viewModel");
+            let that = this;
+            oModel.create("/ZHCM_ROOT_CDS_IEPF_HEAD2", oPayload, {
+                success: function (oResp) {
+                    this.Requestnum = oResp.Requestnum;
+                    oViewModel.setProperty("/Requestnum", oResp.Requestnum)
+                    that.fileUpload(oViewModel.getProperty("/attachmentList"));
+                    BusyIndicator.hide();
+                    this._oRemarksDialog.close();
+                    messenger.success(oResourceBundle.getText("iepfRequestFinalSuccessMsg", oResp.Requestnum), () => {
+                        this.getRouter().navTo("RouteDashboard", {}, {}, true);
+                    });
+                }.bind(this),
+                error: function (oError) {
+                    BusyIndicator.hide();
+                    messenger.error(JSON.parse(oError.responseText).error.message.value);
+                }.bind(this)
+            });
+        },
+
+        onDecisionCancel: function () {
+            let oViewModel = this.getModel("viewModel");
+            oViewModel.setProperty("/requestDetails/Remarks", "");
+            this._oRemarksDialog.close();
+        },
+
+        // handleSubmitBtnPress: function (oEvent) {
+        //     var oResourceBundle = this.getResourceBundle(),
+        //         sTitle = oResourceBundle.getText("CONFIRM_TITLE"),
+        //         sText = oResourceBundle.getText("CONFIRM_TEXT_FINAL_REQUEST"),
+        //         bProceed = this.validateSubmitRequestDetails();
+        //     var oModel = this.getView().getModel();
+        //     let oViewModel = this.getModel("viewModel");
+        //     let that = this;
+        //     if (bProceed) {
+        //         messenger.confirm(sTitle, sText, "Confirm", null, function () {
+        //             BusyIndicator.show(0);
+        //             let oPayload = this.createRequestPayload();
+        //             oModel.create("/ZHCM_ROOT_CDS_IEPF_HEAD2", oPayload, {
+        //                 success: function (oResp) {
+        //                     if (oResp.Requestnum) {
+        //                         this.Requestnum = oResp.Requestnum;
+        //                         oViewModel.setProperty("/Requestnum", oResp.Requestnum)
+        //                         that.fileUpload(oViewModel.getProperty("/attachmentList"));
+        //                         BusyIndicator.hide();
+        //                         messenger.success(oResourceBundle.getText("iepfRequestFinalSuccessMsg", oResp.Requestnum), () => {
+        //                             this.getOwnerComponent().getRouter().navTo("RouteDashboard", {}, {}, true);
+        //                         });
+        //                     }
+        //                 }.bind(this),
+        //                 error: function (oError) {
+        //                     BusyIndicator.hide();
+        //                     messenger.error(JSON.parse(oError.responseText).error.message.value);
+        //                 }.bind(this)
+        //             });
+        //         }.bind(this));
+        //     }
+        // },
 
         validateSubmitRequestDetails: function () {
             var oViewModel = this.getView().getModel("viewModel"),
                 oResourceBundle = this.getResourceBundle(),
                 oRequestDetails = oViewModel.getProperty("/requestDetails"),
-                sSelectedType = oViewModel.getProperty("/selectedType"),
+                sNameOfClaimant = oViewModel.getProperty("/nameOfClaimant"),
+                sSrnOfWebIEPF5 = oViewModel.getProperty("/SrnOfWebIEPF5"),
+                sSRNForEVerification = oViewModel.getProperty("/SRNForEVerification"),
+                sDateOfFilingOfIEPF5 = oViewModel.getProperty("/DateOfFilingOfIEPF5"),
+                sStatus = oViewModel.getProperty("/Status"),
+                sType = oViewModel.getProperty("/chooseType"),
                 bProceed = true,
                 sMessage = "";
-            if (!sSelectedType) {
+            let oView = this.getView();
+            let sIEPF1Data = oViewModel.getProperty("/IEPF1") || [];
+            let sIEPF4Data = oViewModel.getProperty("/IEPF4") || [];
+            let sIEPF7Data = oViewModel.getProperty("/IEPF7") || [];
+            let aIEPF1Selected = oView.byId("idIEPF1Table").getSelectedItems()
+                .map(oItem => oItem.getBindingContext("viewModel").getObject());
+            let aIEPF4Selected = oView.byId("idIEPF4Table").getSelectedItems()
+                .map(oItem => oItem.getBindingContext("viewModel").getObject());
+            let aIEPF7Selected = oView.byId("idIEPF7Table").getSelectedItems()
+                .map(oItem => oItem.getBindingContext("viewModel").getObject());
+            const sReqNum = oViewModel.getProperty("/Requestnum");
+
+            let aIEPF1 = sReqNum ? sIEPF1Data : aIEPF1Selected;
+            let aIEPF4 = sReqNum ? sIEPF4Data : aIEPF4Selected;
+            let aIEPF7 = sReqNum ? sIEPF7Data : aIEPF7Selected;
+
+            if (!sNameOfClaimant) {
                 bProceed = false;
-                sMessage = oResourceBundle.getText("selectTypeErrorMsg");
-            } else if (sSelectedType === "S" && this.getView().getModel("sharesModel").getProperty("/data").length === 0) {
+                oViewModel.setProperty("/valueState/nameOfClaimant", ValueState.Error);
+                oViewModel.setProperty("/valueStateText/nameOfClaimant", oResourceBundle.getText("nameOfClaimantErrorMsg"));
+            } else {
+                oViewModel.setProperty("/valueState/nameOfClaimant", ValueState.None);
+                oViewModel.setProperty("/valueStateText/nameOfClaimant", "");
+            }
+            if (!sSrnOfWebIEPF5) {
                 bProceed = false;
-                sMessage = oResourceBundle.getText("pleaseUploadSharesDataMsg");
-            } else if (sSelectedType === "D" && this.getView().getModel("dividendModel").getProperty("/data").length === 0) {
+                oViewModel.setProperty("/valueState/SrnOfWebIEPF5", ValueState.Error);
+                oViewModel.setProperty("/valueStateText/SrnOfWebIEPF5", oResourceBundle.getText("srnOfWebIEPF5ErrorMsg"));
+            } else {
+                oViewModel.setProperty("/valueState/SrnOfWebIEPF5", ValueState.None);
+                oViewModel.setProperty("/valueStateText/SrnOfWebIEPF5", "");
+            }
+            if (!sSRNForEVerification) {
                 bProceed = false;
-                sMessage = oResourceBundle.getText("pleaseUploadDividendDataMsg");
+                oViewModel.setProperty("/valueState/SRNForEVerification", ValueState.Error);
+                oViewModel.setProperty("/valueStateText/SRNForEVerification", oResourceBundle.getText("srnForEVerificationErrorMsg"));
+            } else {
+                oViewModel.setProperty("/valueState/SRNForEVerification", ValueState.None);
+                oViewModel.setProperty("/valueStateText/SRNForEVerification", "");
+            }
+            if (!sDateOfFilingOfIEPF5) {
+                bProceed = false;
+                oViewModel.setProperty("/valueState/DateOfFilingOfIEPF5", ValueState.Error);
+                oViewModel.setProperty("/valueStateText/DateOfFilingOfIEPF5", oResourceBundle.getText("dateOfFilingOfIEPF5ErrorMsg"));
+            } else {
+                oViewModel.setProperty("/valueState/DateOfFilingOfIEPF5", ValueState.None);
+                oViewModel.setProperty("/valueStateText/DateOfFilingOfIEPF5", "");
+            }
+            if (!sStatus) {
+                bProceed = false;
+                oViewModel.setProperty("/valueState/Status", ValueState.Error);
+                oViewModel.setProperty("/valueStateText/Status", oResourceBundle.getText("statusErrorMsg"));
+            } else {
+                oViewModel.setProperty("/valueState/Status", ValueState.None);
+                oViewModel.setProperty("/valueStateText/Status", "");
             }
             if (!bProceed) {
-                messenger.error(sMessage);
+                messenger.error(oResourceBundle.getText("fillAllFieldsErrorMsg"));
+            } else {
+                const bIEPF1Valid = sIEPF1Data.length === 0 || aIEPF1.length > 0;
+                const bIEPF7Valid = sIEPF7Data.length === 0 || aIEPF7.length > 0;
+                const bIEPF4Valid = sIEPF4Data.length === 0 || aIEPF4.length > 0;
+                const bLineItemsValid = sType === "D"
+                    ? (bIEPF1Valid && bIEPF7Valid)
+                    : (bIEPF1Valid && bIEPF4Valid && bIEPF7Valid);
+                if (
+                    !sReqNum &&
+                    !bLineItemsValid
+                ) {
+                    bProceed = false;
+                    messenger.error(
+                        oResourceBundle.getText("pleaseFillAtleastOneLineItemErrorMsg")
+                    );
+                } else {
+                    const oAttachments = oViewModel.getProperty("/attachmentList");
+                    if(oAttachments.length === 0){
+                        bProceed = false;
+                        messenger.error(
+                        oResourceBundle.getText("attachmentMandatoryErrorMsg")
+                    );
+                    }
+                }
             }
             return bProceed;
         },
 
-        setTransactionData: function (oRespData) {
-            var oViewModel = this.getView().getModel("viewModel");
-            let selectedType = oViewModel.getProperty("/selectedType");
-            if (selectedType === "S") {
-                this.getView().getModel("sharesModel").setProperty("/data", oRespData.to_share.results);
-                const oTable = this.byId("idSharesTable");
-                const oRowMode = oTable.getRowMode();
-                const iCount = this.getView().getModel("sharesModel").getProperty("/data").length;
-                if (iCount > 0) {
-                    oRowMode.setRowCount(Math.min(iCount, 5));
-                }
-            } else if (selectedType === "D") {
-                this.getView().getModel("dividendModel").setProperty("/data", oRespData.to_dividend.results);
-                const oTable = this.byId("idDividendTable");
-                const oRowMode = oTable.getRowMode();
-                const iCount = this.getView().getModel("dividendModel").getProperty("/data").length;
-                if (iCount > 0) {
-                    oRowMode.setRowCount(Math.min(iCount, 5));
-                }
-            }
-        },
-
-        onDownloadTemplate: function () {
-            const sType = this.getView().getModel("viewModel").getProperty("/selectedType");
-            var oResourceBundle = this.getResourceBundle();
-            if (sType === "S") {
-                const sUrl = sap.ui.require.toUrl(
-                    "com/nhpc/zhriepfentrecs1/templates/IEPF-SHARES-UploadTemplateExcel.xlsx"
-                );
-                const oLink = document.createElement("a");
-                oLink.href = sUrl;
-                oLink.download = oResourceBundle.getText("sharesTemplateFileName");
-                document.body.appendChild(oLink);
-                oLink.click();
-                document.body.removeChild(oLink);
-            } else if (sType === "D") {
-                const sUrl = sap.ui.require.toUrl(
-                    "com/nhpc/zhriepfentrecs1/templates/IEPF-Dividend-UploadTemplateExcel.xlsm"
-                );
-                const oLink = document.createElement("a");
-                oLink.href = sUrl;
-                oLink.download = oResourceBundle.getText("dividendTemplateFileName");
-                document.body.appendChild(oLink);
-                oLink.click();
-                document.body.removeChild(oLink);
-            } else {
-                messenger.error(oResourceBundle.getText("pleaseSelectTypeErrorMsg"));
-            }
-        },
-
-        onFileTypeMissmatch: function (oEvent) {
-            messenger.error(oResourceBundle.getText("invalidFileTypeMsg"));
-            oEvent.getSource().setValue("");
-        },
-
-        onFileChange: function (oEvent) {
-            var sID = oEvent.getParameter("id");
-            this.sFileUploaderID = sID;
-            var oFile = oEvent.getParameter("files") && oEvent.getParameter("files")[0];
-            this.checkMalwareValidationUploadExcel(oFile);
-        },
-
-        checkMalwareValidationUploadExcel: function (oFileObject) {
-            var oResourceBundle = this.getResourceBundle();
-            if (oFileObject) {
-                var reader = new FileReader();
-                reader.onload = function (event) {
-                    BusyIndicator.show(0);
-                    var aArrayBuffer = event.currentTarget.result;
-                    var sBinaryString = this.convertArratBufferToBinary(aArrayBuffer);
-                    var sUrl = this.getBaseURL() + "/malware_api/scan";
-                    this.aArrayBuffer = aArrayBuffer;
-                    BusyIndicator.show(0);
-                    jQuery.ajax({
-                        url: sUrl,
-                        type: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
-                        data: sBinaryString,
-                        success: function (oResp) {
-                            if (oResp.malwareDetected) {
-                                this.byId(this.sFileUploaderID).clear();
-                                BusyIndicator.hide();
-                                messenger.error(oResourceBundle.getText("malwareFileDetectedErrorMsg"));
-                            } else {
-                                BusyIndicator.hide();
-                                this.extractExcelData(this.aArrayBuffer);
-                            }
-                        }.bind(this),
-                        error: function (error) {
-                            BusyIndicator.hide();
-                            this.byId(this.sFileUploaderID).clear();
-                            messenger.error(oResourceBundle.getText("malwareScanFailedErrorMsg"));
-                        }.bind(this)
-                    });
-                }.bind(this);
-                reader.readAsArrayBuffer(oFileObject);
-            }
-        },
-
-        getBaseURL: function () {
-            var appId = this.getOwnerComponent().getManifestEntry("/sap.app/id"),
-                appPath = appId.replaceAll(".", "/"),
-                appModulePath = jQuery.sap.getModulePath(appPath);
-            return appModulePath;
-        },
-
-        convertArratBufferToBinary: function (aArrayBufferObject) {
-            var binary = '';
-            const bytes = new Uint8Array(aArrayBufferObject);
-            const len = bytes.byteLength;
-            for (let i = 0; i < len; i++) {
-                binary += String.fromCharCode(bytes[i]);
-            }
-            return binary;
-        },
-
-        extractExcelData: function (oData) {
-            BusyIndicator.show(0);
-            var workbook = XLSX.read(oData, {
-                type: "binary",
-            });
-            workbook.SheetNames.forEach(
-                function (sheetName) {
-                    if (sheetName === "IEPFDividendList" || sheetName === "IEPFSharesList") {
-                        var aExcelData = XLSX.utils.sheet_to_row_object_array(
-                            workbook.Sheets[sheetName]
-                        );
-                        BusyIndicator.hide();
-                        this.processUploadedData(aExcelData, sheetName);
-                    }
-                    BusyIndicator.hide();
-                }.bind(this)
-            );
-        },
-
-        onDelete: function(){
-            let oViewModel = this.getView().getModel("viewModel");
+        onIEPF1UpdateFinish: function (oEvent) {
+            let oTable = oEvent.getSource();
+            let iLength = oEvent.getParameter("total");
             let oResourceBundle = this.getResourceBundle();
-            this.getView().getModel("sharesModel").setProperty("/data", []);
-            this.getView().getModel("dividendModel").setProperty("/data", []);
+            this.byId("idIEPF1Title").setText(oResourceBundle.getText("IEPF1", [iLength]));
+        },
+
+        onIEPF4UpdateFinish: function (oEvent) {
+            let oTable = oEvent.getSource();
+            let iLength = oEvent.getParameter("total");
+            let oResourceBundle = this.getResourceBundle();
+            this.byId("idIEPF4Title").setText(oResourceBundle.getText("IEPF4", [iLength]));
+        },
+
+        onIEPF7UpdateFinish: function (oEvent) {
+            let oTable = oEvent.getSource();
+            let iLength = oEvent.getParameter("total");
+            let oResourceBundle = this.getResourceBundle();
+            this.byId("idIEPF7Title").setText(oResourceBundle.getText("IEPF7", [iLength]));
+        },
+
+        onRemarksChange: function (oEvent) {
+            let oControl = oEvent.getSource();
+            let sValue = oControl.getValue();
+            let oViewModel = this.getModel("viewModel");
+            if (!sValue) {
+                oViewModel.setProperty("/submitEnabled", "false");
+            } else {
+                oControl.setValueState("None");
+                oControl.setValueStateText("");
+                oViewModel.setProperty("/submitEnabled", "true");
+            }
         }
 
     });

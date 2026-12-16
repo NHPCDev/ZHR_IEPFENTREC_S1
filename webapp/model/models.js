@@ -30,7 +30,8 @@ sap.ui.define([
                     valueStateText: {
                         DPID: null,
                         ClientID: null
-                    }
+                    },
+                    requestDetails: {}
                 });
                 oViewModel.setDefaultBindingMode("TwoWay");
                 return oViewModel;
